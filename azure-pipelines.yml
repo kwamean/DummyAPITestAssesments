@@ -4,31 +4,43 @@
 # https://docs.microsoft.com/azure/devops/pipelines/languages/dotnet-core
 
 trigger:
-- main
+  branches:
+    include:
+    - main
 
 pool:
-  vmImage: 'windows-latest'
+  vmImage: 'ubuntu-latest'
 
 variables:
-  solution: '**/*.sln'
-  buildPlatform: 'Any CPU'
   buildConfiguration: 'Release'
+  project: '**/DummyAPITestAssessment.csproj'
 
 steps:
-- task: NuGetToolInstaller@1
+- checkout: self
+  clean: true
 
-- task: NuGetCommand@2
+- task: UseDotNet@2
   inputs:
-    restoreSolution: '$(solution)'
+    packageType: 'sdk'
+    version: '8.0.x'        # match <TargetFramework> in your .csproj (net8.0 = 8.0.x)
 
-- task: VSBuild@1
-  inputs:
-    solution: '$(solution)'
-    msbuildArgs: '/p:DeployOnBuild=true /p:WebPublishMethod=Package /p:PackageAsSingleFile=true /p:SkipInvalidConfigurations=true /p:DesktopBuildPackageLocation="$(build.artifactStagingDirectory)\WebApp.zip" /p:DeployIisAppPath="Default Web Site"'
-    platform: '$(buildPlatform)'
-    configuration: '$(buildConfiguration)'
+- script: dotnet restore $(project)
+  displayName: Restore
 
-- task: VSTest@2
+- script: dotnet build $(project) --no-restore -c $(buildConfiguration)
+  displayName: Build
+
+# Only needed if this is a Playwright project
+- pwsh: |
+    $script = Get-ChildItem -Path . -Recurse -Filter playwright.ps1 | Select-Object -First 1
+    & $script.FullName install --with-deps
+  displayName: Install Playwright browsers
+
+- script: dotnet test $(project) --no-build -c $(buildConfiguration) --logger trx
+  displayName: Test
+
+- task: PublishTestResults@2
+  condition: succeededOrFailed()
   inputs:
-    platform: '$(buildPlatform)'
-    configuration: '$(buildConfiguration)'
+    testResultsFormat: 'VSTest'
+    testResultsFiles: '**/*.trx'
