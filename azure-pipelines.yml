@@ -13,7 +13,6 @@ pool:
 
 variables:
   buildConfiguration: 'Release'
-  project: '**/DummyAPITestAssessment.csproj'
 
 steps:
 - checkout: self
@@ -22,21 +21,20 @@ steps:
 - task: UseDotNet@2
   inputs:
     packageType: 'sdk'
-    version: '8.0.x'        # match <TargetFramework> in your .csproj (net8.0 = 8.0.x)
+    version: '10.0.x'        # must match <TargetFramework> in your .csproj
 
-- script: dotnet restore $(project)
+- script: dotnet restore
   displayName: Restore
 
-- script: dotnet build $(project) --no-restore -c $(buildConfiguration)
+- script: dotnet build --no-restore -c $(buildConfiguration)
   displayName: Build
 
-# Only needed if this is a Playwright project
 - pwsh: |
-    $script = Get-ChildItem -Path . -Recurse -Filter playwright.ps1 | Select-Object -First 1
+    $script = Get-ChildItem -Recurse -Filter playwright.ps1 | Select-Object -First 1
     & $script.FullName install --with-deps
   displayName: Install Playwright browsers
 
-- script: dotnet test $(project) --no-build -c $(buildConfiguration) --logger trx
+- script: dotnet test --no-build -c $(buildConfiguration) --logger trx
   displayName: Test
 
 - task: PublishTestResults@2
